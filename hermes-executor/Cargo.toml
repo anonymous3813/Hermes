@@ -1,0 +1,13 @@
+[package]
+name = "hermes-executor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+office_oxide = "0.1.8"
+tantivy = "=0.26.1"
+oxidize-pdf = "4.2.2"
+serde = "1.0.229"
+tokio = { version = "1", features = ["full"] }
+blake3 = "1.8.5"
+
