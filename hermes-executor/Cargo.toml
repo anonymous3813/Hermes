@@ -6,8 +6,8 @@ edition = "2024"
 [dependencies]
 office_oxide = "0.1.8"
 tantivy = "=0.26.1"
-oxidize-pdf = "4.2.2"
 serde = "1.0.229"
 tokio = { version = "1", features = ["full"] }
-blake3 = "1.8.5"
-
+blake3 = { version = "1.8.6", features = ["serde"] }
+serde_json = "1.0.151"
+pdf_oxide = "0.3.77"

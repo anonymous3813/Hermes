@@ -1,9 +1,9 @@
 use tantivy::{ Index, schema::* };
 use std::fmt::Error;
 
-struct file_system;
+struct FileSystem;
 
-impl file_system {
+impl FileSystem {
     fn init_tantivy() -> Result<(), Error> {
         let mut builder = Schema::builder();
 

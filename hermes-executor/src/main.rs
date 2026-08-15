@@ -4,30 +4,34 @@ use tokio::time::{ Duration, Sleep, sleep };
 
 #[tokio::main]
 async fn main() {
-    println!("Counter: Order received!");
+    println!("Starting");
 
-    let grind_task = tokio::task::spawn(grind_beans());
-    let steam_task = tokio::task::spawn(steam_milk());
+    fibonacci(42);
+    println!("The tasks have been assigned");
 
-    let (_, _) = tokio::join!(steam_task, grind_task);
+    let (_, _) = tokio::join!(task_1(), task_2());
 
-    println!("Counter: Customer paid and left the register!");
-    println!("Barista: Order complete!");
-    random();
+    println!("all done");
+    
     
 }
 
-fn random() {
-    print!("nah");
+fn fibonacci(n: u64) -> u64 {
+    match n {
+        0 => 0,
+        1 => 1,
+        _ => fibonacci(n - 1) + fibonacci(n - 2),
+    }
 }
 
-async fn grind_beans() {
-    println!("Starting grinding");
-    sleep(Duration::from_secs(2)).await;
-    println!("Done grinding");
+async fn task_1() {
+    println!("task 1 starting");
+    sleep(Duration::from_secs(1)).await;
+    println!("done with task 1");
 }
 
-async fn steam_milk() {
-    println!("Starting steaming");
-    println!("Done steaming");
+async fn task_2() {
+    println!("starting task 2");
+    fibonacci(43);
+    println!("done with task 2");
 }

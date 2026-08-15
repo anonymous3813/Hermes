@@ -1,7 +1,6 @@
 use std::io::{ Error, ErrorKind };
-use blake3::{ Hash, Hasher };
-use office_oxide::{ Document, DocumentIR, OfficeError };
-use office_oxide::ir::{ Element, InlineContent, List, Section, Table };
+use office_oxide::{ Document, DocumentIR };
+use office_oxide::ir::{ Element, InlineContent, List, Table };
 use super::canon_ir::*;
 
 pub fn extract_office_file(file_name: &str) -> Result<String, Error> {
@@ -33,62 +32,60 @@ fn chunk_markdown(markdown: &str) -> Vec<String> {
     chunks
 }
 
-impl From<&Element> for CanonBlock {
-    fn from(elem: &Element) -> Self {
-        todo!()
-    }
-}
 
 fn convert_canon(ir: DocumentIR) -> CanonDoc {
-    let mut content = CanonContent::default();
-    for section in ir.sections {
-        content.blocks.push(
+    let mut section_blocks = Vec::new();
+    for (i, section) in ir.sections.into_iter().enumerate() {
+        section_blocks.push(
             CanonBlock::new_section(
                 section.title,
-                convert_elems_canon(&section.elements),
-                Location::default()
+                convert_elems_canon(&section.elements, Location::new().with_page(i)),
+                Location::new().with_page(i)
             )
         );
     }
 
     CanonDoc {
-        content,
+        content: CanonContent::new(section_blocks),
     }
 }
 
-fn convert_elems_canon(elements: &[Element]) -> CanonContent {
-    let mut output: Vec<CanonBlockKind> = Vec::new();
+fn convert_elems_canon(elements: &[Element], loc: Location) -> CanonContent {
+    let mut output: Vec<CanonBlock> = Vec::new();
     for element in elements {
-        let canon_elem: Option<CanonBlockKind> = match element {
+        let canon_elem: Option<CanonBlock> = match element {
             Element::Heading(heading) =>
-                Some(CanonBlockKind::Heading {
-                    level: heading.level,
-                    text: unpack_content(&heading.content),
-                }),
+                Some(CanonBlock::new_heading(heading.level, unpack_content(&heading.content), loc)),
+
             Element::Paragraph(paragraph) =>
-                Some(CanonBlockKind::Paragraph {
-                    text: unpack_content(&paragraph.content),
-                }),
-            Element::List(list) =>
-                Some(CanonBlockKind::List {
-                    list: convert_list(list),
-                }),
-            Element::Table(table) =>
-                Some(CanonBlockKind::Table {
-                    rows: convert_table(table),
-                }),
-            Element::Image(img) => Some(CanonBlockKind::Image { caption: img.alt_text.clone() }),
+                Some(CanonBlock::new_paragraph(unpack_content(&paragraph.content), loc)),
+
+            Element::List(list) => Some(convert_list(list, loc)),
+
+            Element::Table(table) => Some(CanonBlock::new_table(convert_table(table, loc), loc)),
+
+            Element::Image(img) =>
+                Some(CanonBlock::new_image(None, img.alt_text.clone(), None, loc)),
+
             Element::CodeBlock(block) =>
-                Some(CanonBlockKind::CodeBlock {
-                    text: block.content.to_string(),
-                    lang: block.language.clone(),
-                }),
+                Some(
+                    CanonBlock::new_code_block(
+                        block.content.to_string(),
+                        block.language.clone(),
+                        loc
+                    )
+                ),
+
             Element::Endnote(note) | Element::Footnote(note) =>
-                Some(CanonBlockKind::Note { content: convert_elems_canon(&note.content) }),
-            Element::PageBreak => Some(CanonBlockKind::PageBreak),
-            Element::ThematicBreak => Some(CanonBlockKind::ThematicBreak),
+                Some(CanonBlock::new_note(convert_elems_canon(&note.content, loc), loc)),
+
+            Element::PageBreak => Some(CanonBlock::new_page_break(loc)),
+
+            Element::ThematicBreak => Some(CanonBlock::new_thematic_break(loc)),
+
             Element::TextBox(tb) =>
-                Some(CanonBlockKind::TextBox { content: convert_elems_canon(&tb.content) }),
+                Some(CanonBlock::new_text_box(convert_elems_canon(&tb.content, loc), loc)),
+
             _ => None,
         };
         if let Some(elem) = canon_elem {
@@ -99,38 +96,31 @@ fn convert_elems_canon(elements: &[Element]) -> CanonContent {
     CanonContent::new(output)
 }
 
-fn convert_table(table: &Table) -> Vec<Vec<CanonContent>> {
+fn convert_table(table: &Table, loc: Location) -> Vec<Vec<CanonContent>> {
     let mut canon_table: Vec<Vec<CanonContent>> = Vec::new();
-    for row in &table.rows {
+    for (r_idx, row) in table.rows.iter().enumerate() {
         let mut canon_row: Vec<CanonContent> = Vec::new();
-        for cell in &row.cells {
-            canon_row.push(convert_elems_canon(&cell.content));
+        for (c_idx, cell) in row.cells.iter().enumerate() {
+            canon_row.push(
+                convert_elems_canon(&cell.content, loc.with_cell(r_idx, c_idx))
+            );
         }
         canon_table.push(canon_row);
     }
     canon_table
 }
 
-fn convert_list(list: &List) -> CanonList {
-    CanonList {
-        ordered: list.ordered,
-        items: list.items
-            .iter()
-            .map(|item| CanonBlockKind {
-                content: convert_elems_canon(&item.content),
-                nested: if item.nested == None {
-                    None
-                } else {
-                    Some(
-                        item.nested
-                            .iter()
-                            .map(|nested| convert_list(&nested))
-                            .collect()
-                    )
-                },
-            })
-            .collect(),
+fn convert_list(list: &List, loc: Location) -> CanonBlock {
+    let mut new_list: Vec<CanonContent> = Vec::new();
+    for item in &list.items {
+        let mut blocks = convert_elems_canon(&item.content, loc).blocks;
+        if let Some(list) = &item.nested {
+            blocks.push(convert_list(list, loc));
+        }
+        new_list.push(CanonContent::new(blocks));
     }
+
+    CanonBlock::new_list(list.ordered, new_list, Location::default())
 }
 
 fn unpack_content(inline_content: &[InlineContent]) -> String {
@@ -147,8 +137,7 @@ fn unpack_content(inline_content: &[InlineContent]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use core::panic;
-
+    use std::fs;
     use super::*;
 
     #[test]
@@ -173,9 +162,12 @@ mod tests {
     }
 
     #[test]
-    fn test_conversion_canon() {
-        let doc = extract_office_file_ir(r"C:\Users\b\Documents\Co-captain pres.pptx").unwrap();
+    fn test_conversion_canon() -> Result<(), Error> {
+        let doc = extract_office_file_ir(r"C:\Users\b\OneDrive - Bellevue School District\2025-2026 12th grade\Per 6 Civics\AI ethics report.docx").unwrap();
+        //fs::write("office_ir.json", serde_json::to_string_pretty(&doc)?)?;
+        let canon_doc = convert_canon(doc);
+        fs::write("canon_ir.json", serde_json::to_string_pretty(&canon_doc)?)?;
 
-        let canon_doc = convert_canon(&doc);
+        Ok(())
     }
 }
