@@ -32,7 +32,6 @@ fn chunk_markdown(markdown: &str) -> Vec<String> {
     chunks
 }
 
-
 fn convert_canon(ir: DocumentIR) -> CanonDoc {
     let mut section_blocks = Vec::new();
     for (i, section) in ir.sections.into_iter().enumerate() {
@@ -45,9 +44,7 @@ fn convert_canon(ir: DocumentIR) -> CanonDoc {
         );
     }
 
-    CanonDoc {
-        content: CanonContent::new(section_blocks),
-    }
+    CanonDoc::new(CanonContent::new(section_blocks))
 }
 
 fn convert_elems_canon(elements: &[Element], loc: Location) -> CanonContent {
@@ -101,9 +98,7 @@ fn convert_table(table: &Table, loc: Location) -> Vec<Vec<CanonContent>> {
     for (r_idx, row) in table.rows.iter().enumerate() {
         let mut canon_row: Vec<CanonContent> = Vec::new();
         for (c_idx, cell) in row.cells.iter().enumerate() {
-            canon_row.push(
-                convert_elems_canon(&cell.content, loc.with_cell(r_idx, c_idx))
-            );
+            canon_row.push(convert_elems_canon(&cell.content, loc.with_cell(r_idx, c_idx)));
         }
         canon_table.push(canon_row);
     }
@@ -163,7 +158,9 @@ mod tests {
 
     #[test]
     fn test_conversion_canon() -> Result<(), Error> {
-        let doc = extract_office_file_ir(r"C:\Users\b\OneDrive - Bellevue School District\2025-2026 12th grade\Per 6 Civics\AI ethics report.docx").unwrap();
+        let doc = extract_office_file_ir(
+            r"C:\Users\b\OneDrive - Bellevue School District\2025-2026 12th grade\Per 6 Civics\AI ethics report.docx"
+        ).unwrap();
         //fs::write("office_ir.json", serde_json::to_string_pretty(&doc)?)?;
         let canon_doc = convert_canon(doc);
         fs::write("canon_ir.json", serde_json::to_string_pretty(&canon_doc)?)?;

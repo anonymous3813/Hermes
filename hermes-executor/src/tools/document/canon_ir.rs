@@ -19,6 +19,12 @@ pub struct CanonDoc {
     pub content: CanonContent,
 }
 
+impl CanonDoc {
+    pub fn new(content: CanonContent) -> Self {
+        Self { content }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub struct CanonContent {
     #[serde(serialize_with = "serialize_hash")]
@@ -84,6 +90,27 @@ pub struct CanonBlock {
 }
 
 impl CanonBlock {
+    pub fn from_block_kind(block_kind: CanonBlockKind, loc: Location) -> Self {
+        match block_kind {
+            CanonBlockKind::Heading { level, text } => CanonBlock::new_heading(level, text, loc),
+            CanonBlockKind::Paragraph { text } => CanonBlock::new_paragraph(text, loc),
+            CanonBlockKind::List { ordered, items } => CanonBlock::new_list(ordered, items, loc),
+            CanonBlockKind::Table { rows } => CanonBlock::new_table(rows, loc),
+            CanonBlockKind::Image { src, caption, ocr_text } =>
+                CanonBlock::new_image(src, caption, ocr_text, loc),
+            CanonBlockKind::CodeBlock { text, lang } => CanonBlock::new_code_block(text, lang, loc),
+            CanonBlockKind::Note { content } => CanonBlock::new_note(content, loc),
+            CanonBlockKind::TextBox { content } => CanonBlock::new_text_box(content, loc),
+            CanonBlockKind::Section { title, content } =>
+                CanonBlock::new_section(title, content, loc),
+            CanonBlockKind::PageBreak => CanonBlock::new_page_break(loc),
+            CanonBlockKind::ThematicBreak => CanonBlock::new_thematic_break(loc),
+            CanonBlockKind::Comment { id, author, text } =>
+                CanonBlock::new_comment(id, author, text, loc),
+            CanonBlockKind::Raw { src_format, text } => CanonBlock::new_raw(src_format, text, loc),
+        }
+    }
+
     pub fn new_heading(level: u8, text: String, loc: Location) -> Self {
         let num_bytes = text.len();
         let hash = hash_with(|h| {

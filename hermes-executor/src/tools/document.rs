@@ -3,6 +3,7 @@ mod chunk;
 mod office;
 mod pdf;
 mod text;
+mod md;
 
 use std::path::Path;
 use std::io::{ Error, ErrorKind };
