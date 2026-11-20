@@ -1,9 +1,17 @@
 use std::io::{ Error, ErrorKind };
 use office_oxide::{ Document, DocumentIR };
 use office_oxide::ir::{ Element, InlineContent, List, Table };
+use crate::tools::document::RagError;
+
 use super::canon_ir::*;
 
-pub fn extract_office_file(file_name: &str) -> Result<String, Error> {
+pub fn extract_canon_doc(file_name: &str) -> Result<CanonDoc, RagError> {
+    let doc_ir = extract_office_file_ir(file_name).map_err(|_| RagError::FileNotFound)?;
+    let canon_doc = convert_canon(doc_ir);
+    Ok(canon_doc)
+}
+
+fn extract_office_file(file_name: &str) -> Result<String, Error> {
     let doc = Document::open(file_name).map_err(|_|
         Error::new(ErrorKind::InvalidData, "Could not extract data from file")
     )?;
@@ -11,7 +19,7 @@ pub fn extract_office_file(file_name: &str) -> Result<String, Error> {
     Ok(doc.to_markdown())
 }
 
-pub fn extract_office_file_ir(file_name: &str) -> Result<DocumentIR, Error> {
+fn extract_office_file_ir(file_name: &str) -> Result<DocumentIR, Error> {
     let doc = Document::open(file_name).map_err(|_|
         Error::new(ErrorKind::InvalidData, "Could not extract data from file")
     )?;

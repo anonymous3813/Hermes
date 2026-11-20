@@ -1,24 +1,35 @@
 mod canon_ir;
 mod chunk;
+mod md;
 mod office;
 mod pdf;
 mod text;
-mod md;
 
+use canon_ir::CanonDoc;
+use std::io::{Error, ErrorKind};
 use std::path::Path;
-use std::io::{ Error, ErrorKind };
-use office::extract_office_file;
 use text::extract_text_file;
 
-pub fn extract_text(file_name: &str) -> Result<String, Error> {
+pub enum RagError {
+    FileNotFound,
+    UnsupportedFileExtension,
+    ConversionFailure,
+}
+
+pub fn extract_canon_doc(file_name: &str) -> Result<CanonDoc, RagError> {
     let path = Path::new(file_name);
     let extension = path.extension().and_then(|os_str| os_str.to_str());
 
-    match extension {
-        Some("txt") => extract_text_file(file_name),
-        Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt") => extract_office_file(file_name),
-        _ => {
-            return Err(Error::new(ErrorKind::InvalidInput, "Unsupported file extension"));
+    let doc = match extension {
+        Some("md") => md::extract_canon_doc(file_name)?,
+        Some("docx" | "xlsx" | "pptx" | "doc" | "xls" | "ppt") => {
+            office::extract_canon_doc(file_name)?
         }
-    }
+        Some("pdf") => pdf::extract_canon_doc(file_name)?,
+        _ => {
+            return Err(RagError::UnsupportedFileExtension);
+        }
+    };
+
+    Ok(doc)
 }

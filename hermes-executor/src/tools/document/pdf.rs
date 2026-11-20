@@ -1,13 +1,20 @@
 use pdf_oxide::elements::StructureElement;
 use pdf_oxide::{ PdfDocument, StructuredPage };
+use crate::tools::document::RagError;
 use crate::tools::document::canon_ir::{ CanonBlock, CanonContent, CanonDoc, Location };
+
+pub fn extract_canon_doc(file_path: &str) -> Result<CanonDoc, RagError> {
+    let doc = extract_pdf_file(file_path).map_err(|_| RagError::FileNotFound)?;
+    let canon_doc = convert_canon(doc).map_err(|_| RagError::ConversionFailure)?;
+    Ok(canon_doc)
+}
 
 fn extract_pdf_file(file_path: &str) -> Result<PdfDocument, pdf_oxide::error::Error> {
     let doc = PdfDocument::open(file_path)?;
     Ok(doc)
 }
 
-pub fn convert_canon(doc: PdfDocument) -> Result<CanonDoc, pdf_oxide::error::Error> {
+fn convert_canon(doc: PdfDocument) -> Result<CanonDoc, pdf_oxide::error::Error> {
     let page_count = doc.page_count()?;
     let mut blocks = Vec::new();
     for i in 0..page_count {

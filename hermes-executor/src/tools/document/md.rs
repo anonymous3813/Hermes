@@ -1,4 +1,4 @@
-use crate::tools::document::canon_ir::{ CanonDoc, Location };
+use crate::tools::document::{RagError, canon_ir::{ CanonDoc, Location }};
 use std::io::Error;
 use super::canon_ir::{ CanonBlock, CanonContent, CanonBlockKind };
 use pulldown_cmark::{
@@ -19,6 +19,12 @@ enum ContainerKind {
     BlockQuote,
     TableRow,
     FootnoteDefinition(String),
+}
+
+pub fn extract_canon_doc(file_name: &str) -> Result<CanonDoc, RagError> {
+    let markdown = std::fs::read_to_string(file_name).map_err(|_| RagError::FileNotFound)?;
+    let canon_doc = convert_canon(&markdown).map_err(|_| RagError::ConversionFailure)?;
+    Ok(canon_doc)
 }
 
 fn convert_canon(markdown: &str) -> Result<CanonDoc, Error> {
@@ -302,7 +308,7 @@ mod tests {
 
     #[test]
     fn test_conversion_canon() -> Result<(), Error> {
-        let file_path = r"C:\Users\b\Hermes\hermes-executor\test.md";
+        let file_path = r"C:\Users\a\Downloads\edge_cases_and_nested_structures_test.md";
         let markdown = std::fs::read_to_string(file_path)?;
         let canon_doc = convert_canon(&markdown).unwrap();
         let json = serde_json::to_string_pretty(&canon_doc).unwrap();
